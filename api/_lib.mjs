@@ -4,6 +4,19 @@
 export const TEST = (process.env.TEST_NAME || 'bmw1') + (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production' ? '-preview' : '');
 export const VARIANTS = { lp_a: 'a', lp_g: 'g' };
 
+// What the running test is. Saved with its results when the test ends; update it when a new test starts.
+export const TEST_INFO = {
+  title: 'Current page vs BMW page',
+  control: 'Current page',
+  variation: 'BMW page (B1)',
+  label: 'lp_g',
+  page: '/index-bmw.html?lp=g',
+  split: '50/50 from 21 Nov 2026, then 80/20 (current page / BMW page) from 24 Nov 2026',
+};
+
+// Finished tests, one hash field per test. Kept in the database, not in the code, because the repo is public.
+export const PAST_KEY = 'ab:past' + (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production' ? '-preview' : '');
+
 // Upstash Redis over its REST API, so no packages are needed.
 // Vercel's Upstash integration sets KV_REST_API_*; a direct Upstash connection sets UPSTASH_REDIS_REST_*.
 const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;

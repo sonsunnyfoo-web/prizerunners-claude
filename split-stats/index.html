@@ -74,6 +74,23 @@
     .login { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; gap: 12px; max-width: 420px; }
     .login input { font: inherit; font-size: 16px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
     .login button { background: var(--pink); color: #fff; border-color: var(--pink); padding: 11px; }
+    .save { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 16px; }
+    .save p { color: var(--mute); font-size: 13px; font-weight: 600; line-height: 1.5; max-width: 52ch; }
+    .confirm { background: var(--card); border: 1px solid var(--pink); border-radius: 18px; padding: 16px; display: grid; gap: 12px; font-size: 14px; line-height: 1.5; font-weight: 600; }
+    .confirm .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .primary { background: var(--pink); color: #fff; border-color: var(--pink); }
+    .ok { background: var(--good-soft); color: var(--good); border-radius: 12px; padding: 10px 14px; font-weight: 700; font-size: 13px; }
+    h2 { font-size: 18px; font-weight: 900; margin-top: 8px; }
+    .past { display: grid; gap: 12px; }
+    .ptest { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: grid; gap: 10px; min-width: 0; }
+    .ptest h3 { font-size: 16px; font-weight: 900; }
+    .ptest .when { color: var(--mute); font-size: 13px; font-weight: 600; line-height: 1.5; }
+    .ptest .res { font-weight: 800; font-size: 14px; }
+    .ptest .res.good { color: var(--good); }
+    .ptest a { color: var(--pink); font-weight: 800; font-size: 13px; }
+    .ptest table td.lbl { font-weight: 800; }
+    td small { color: var(--mute); font-weight: 700; }
+    .empty { color: var(--mute); font-size: 14px; font-weight: 600; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -82,7 +99,7 @@
     <header>
       <div>
         <div class="eyebrow">Landing page split test</div>
-        <h1>Current page vs BMW page</h1>
+        <h1 id="title">Current page vs BMW page</h1>
         <p class="meta" id="meta">Loading…</p>
       </div>
       <div class="tools" id="tools" hidden>
@@ -119,6 +136,22 @@
           <li><b>Regs and FTDs</b>: real registrations from the registrations sheet, matched by the page label (lp_a / lp_g). They update when the sheet updates, so the latest day fills in later.</li>
           <li><b>Reg rate</b> = regs ÷ visits. <b>FTD rate</b> = FTDs ÷ regs.</li>
         </ul>
+
+        <div class="save" id="saveBar">
+          <p><b>Ending this test?</b> Save its results first, so they stay below under Past tests after the next test starts.</p>
+          <button type="button" id="saveOpen">Save results</button>
+        </div>
+        <div class="confirm" id="saveConfirm" hidden>
+          <div id="saveText"></div>
+          <div class="row">
+            <button type="button" class="primary" id="saveGo">Save results</button>
+            <button type="button" id="saveCancel">Cancel</button>
+          </div>
+        </div>
+        <p class="ok" id="saveDone" hidden></p>
+
+        <h2>Past tests</h2>
+        <div class="past" id="past"></div>
       </div>
     </section>
   </main>
@@ -246,7 +279,10 @@
             '<dt>Deposits</dt><dd>' + money.format(x.dep) + '</dd>' +
             '</dl></article>';
         }
-        $('cards').innerHTML = card('a', 'Control · lp_a', 'Current page') + card('g', 'Variation · lp_g', 'BMW page');
+        var info = data.info || {};
+        if (info.title) { $('title').textContent = info.title; document.title = info.title + ' | Split Test Stats'; }
+        $('cards').innerHTML = card('a', 'Control · lp_a', esc(info.control || 'Current page')) + card('g', 'Variation · ' + esc(info.label || 'lp_g'), esc(info.variation || 'Variation'));
+        renderPast();
 
         var rows = data.days.slice().reverse().map(function (d) {
           return '<tr><td>' + fmtDay(d.day) + '</td><td>' + d.visit_a + '</td><td>' + d.visit_g + '</td><td>' + d.reg_a + '</td><td>' + d.reg_g +
@@ -254,6 +290,69 @@
         }).join('');
         $('daily').innerHTML = '<thead><tr><th>Day</th><th>Visits A</th><th>Visits G</th><th>Regs A</th><th>Regs G</th><th>Rate A</th><th>Rate G</th><th>FTD A</th><th>FTD G</th></tr></thead><tbody>' + rows + '</tbody>';
       }
+
+      // Finished tests. Visits and clicks were frozen when the test was saved; regs, FTDs and deposits come from the sheet.
+      function renderPast() {
+        var list = data.past || [];
+        if (data.errors && data.errors.past) { $('past').innerHTML = '<p class="err">Could not load past tests: ' + esc(data.errors.past) + '</p>'; return; }
+        if (!list.length) { $('past').innerHTML = '<p class="empty">No finished tests yet. When a test ends, press Save results above and it stays here.</p>'; return; }
+        $('past').innerHTML = list.map(function (t) {
+          var s = {};
+          ['a', 'g'].forEach(function (v) {
+            var x = s[v] = { visit: t['visit_' + v] || 0, click: t['click_' + v] || 0, reg: t['reg_' + v] || 0, ftd: t['ftd_' + v] || 0, dep: t['dep_' + v] || 0 };
+            x.rate = x.visit ? x.reg / x.visit : NaN; x.ctr = x.visit ? x.click / x.visit : NaN; x.ftdRate = x.reg ? x.ftd / x.reg : NaN;
+          });
+          var lift = s.a.rate > 0 ? s.g.rate / s.a.rate - 1 : NaN;
+          var p = (s.a.reg + s.g.reg) / (s.a.visit + s.g.visit);
+          var se = Math.sqrt(p * (1 - p) * (1 / s.a.visit + 1 / s.g.visit));
+          var conf = se > 0 ? phi(Math.abs((s.g.rate - s.a.rate) / se)) : 0;
+          var liftTxt = isFinite(lift) ? (lift >= 0 ? '+' : '') + Math.round(lift * 100) + '%' : '–';
+          var winner = s.g.rate > s.a.rate ? t.variation : t.control;
+          var res = conf >= 0.95
+            ? '<p class="res good">' + esc(winner) + ' won on reg rate. Variation ' + liftTxt + ' vs control, ' + Math.round(conf * 100) + '% confidence.</p>'
+            : '<p class="res">No clear winner. Variation ' + liftTxt + ' vs control on reg rate, ' + Math.round(conf * 100) + '% confidence (95% needed).</p>';
+          var n = (t.days || []).length;
+          var saved = new Date(t.savedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+          function row(v, name) {
+            var x = s[v];
+            return '<tr><td class="lbl">' + esc(name) + '</td><td>' + nf.format(x.visit) + '</td><td>' + nf.format(x.click) + ' <small>' + pct(x.ctr) + '</small></td><td>' + nf.format(x.reg) +
+              '</td><td><b>' + pct(x.rate) + '</b></td><td>' + nf.format(x.ftd) + ' <small>' + pct(x.ftdRate) + '</small></td><td>' + money.format(x.dep) + '</td></tr>';
+          }
+          return '<article class="ptest">' +
+            '<h3>' + esc(t.title) + '</h3>' +
+            '<p class="when">' + fmtDay(t.start) + ' – ' + fmtDay(t.end) + ' ' + t.end.slice(0, 4) + (n ? ' (' + n + ' days)' : '') + '. Split: ' + esc(t.split || '') + '</p>' +
+            res +
+            '<div class="tablewrap"><table><thead><tr><th>Page</th><th>Visits</th><th>Tapped sign-up</th><th>Regs</th><th>Reg rate</th><th>FTDs</th><th>Deposits</th></tr></thead><tbody>' +
+            row('a', t.control + ' · lp_a') + row('g', t.variation + ' · ' + t.label) + '</tbody></table></div>' +
+            '<p class="when">Visits and taps frozen on ' + saved + '. Regs, FTDs and deposits keep updating from the sheet, so late deposits still count.' +
+            (t.page ? ' <a href="' + esc(t.page) + '" target="_blank" rel="noopener">See the variation page</a>' : '') + '</p>' +
+            '</article>';
+        }).join('');
+      }
+
+      $('saveOpen').addEventListener('click', function () {
+        if (!data) return;
+        var info = data.info || {}, again = (data.past || []).some(function (t) { return t.id === data.test; });
+        $('saveText').innerHTML = '<b>Save the results of “' + esc(info.title || 'this test') + '”?</b><br>' +
+          'Visits and sign-up taps are frozen as of now (' + fmtDay(data.start) + ' to ' + fmtDay(data.today) + '). Regs, FTDs and deposits keep updating from the sheet.' +
+          (again ? '<br>This test was saved before. Saving again replaces that copy with today’s numbers.' : '') +
+          '<br>This does not stop the test. The page switch happens separately.';
+        $('saveConfirm').hidden = false; $('saveBar').hidden = true; $('saveDone').hidden = true;
+      });
+      $('saveCancel').addEventListener('click', function () { $('saveConfirm').hidden = true; $('saveBar').hidden = false; });
+      $('saveGo').addEventListener('click', function () {
+        var btn = $('saveGo'); btn.disabled = true; btn.textContent = 'Saving…';
+        fetch('/api/stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key, action: 'save' }) })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (res) {
+            btn.disabled = false; btn.textContent = 'Save results';
+            $('saveConfirm').hidden = true; $('saveBar').hidden = false; $('saveDone').hidden = false;
+            $('saveDone').className = res.ok ? 'ok' : 'err';
+            $('saveDone').textContent = res.ok ? 'Saved. It is now under Past tests.' : (res.j.error || 'Could not save.');
+            if (res.ok) load();
+          })
+          .catch(function () { btn.disabled = false; btn.textContent = 'Save results'; $('saveDone').hidden = false; $('saveDone').className = 'err'; $('saveDone').textContent = 'Could not save. Check your connection and try again.'; });
+      });
 
       document.querySelectorAll('.chips button').forEach(function (b) {
         b.addEventListener('click', function () {
