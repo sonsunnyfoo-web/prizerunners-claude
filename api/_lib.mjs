@@ -11,7 +11,7 @@ export const TEST_INFO = {
   variation: 'BMW page (B1)',
   label: 'lp_g',
   page: '/index-bmw.html?lp=g',
-  split: '50/50 from 21 Nov 2026, then 80/20 (current page / BMW page) from 24 Nov 2026',
+  split: '50/50 from 21 Nov 2026, 80/20 (current page / BMW page) from 24 Nov, 60/40 from 2 Dec 2026',
 };
 
 // Finished tests, one hash field per test. Kept in the database, not in the code, because the repo is public.

@@ -10,7 +10,7 @@
 
 export const config = { matcher: ['/', '/index.html'] };
 
-const SPLIT_G = 0.2; // share of new visitors sent to the variation (80/20 since 24 Nov 2026, 50/50 before)
+const SPLIT_G = 0.4; // share of new visitors sent to the variation (60/40 since 2 Dec 2026, 80/20 from 24 Nov, 50/50 before)
 const COOKIE = 'pr_lp';
 const VARIATION_PATH = '/index-bmw.html';
 const MAX_AGE = 60 * 60 * 24 * 30;
